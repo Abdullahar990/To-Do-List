@@ -4,12 +4,12 @@ import { add, expect, open, test } from './fixtures.mjs';
 test.use({ bypassCSP: true }); // the measuring helpers add their own styles
 
 for (const colorScheme of ['light', 'dark']) {
-  test(`${colorScheme}: text keeps its contrast on the bars, menu and toast`, async ({ page }) => {
+  test(`${colorScheme}: text keeps its contrast on the bars, menu and toast`, async ({ page, viewport }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await open(page, undefined, { clock: 'fixed' });
     await expectGlassContrast(page, 'header.topbar');
     await expectGlassContrast(page, 'form.add');
-    await expectGlassContrast(page, '#filters');
+    if (viewport.width < 700) await expectGlassContrast(page, '#filters'); // else it is part of the top bar
     await page.getByRole('button', { name: 'Delete "Call the bank"' }).focus();
     await page.keyboard.press('Enter');
     await expectGlassContrast(page, '.toast');

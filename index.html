@@ -18,13 +18,15 @@
 <!-- Icons: Lucide -->
 <div class="top" data-size="top">
     <header class="topbar glass" data-refract>
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>
-        <h1>To-Do List</h1>
+        <div class="brand">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>
+            <h1>To-Do List</h1>
+        </div>
         <button type="button" class="icon-btn" id="options" aria-label="Sort and display" aria-expanded="false" aria-controls="menu">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg>
         </button>
     </header>
-    <div class="menu glass" id="menu" role="group" aria-label="Sort and display" data-refract hidden>
+    <div class="menu glass" id="menu" role="group" aria-label="Sort and display" hidden>
         <label class="row">Sort by date <input type="radio" name="sort" value="date"></label>
         <label class="row">Sort by priority <input type="radio" name="sort" value="priority"></label>
         <label class="row">Dark appearance <input type="checkbox" class="switch" id="dark" role="switch"></label>
@@ -63,6 +65,7 @@
             <button type="button" value="done">Done</button>
         </div>
     </div>
+    <script src="place.js"></script>
     <p id="count" aria-live="polite"></p>
     <noscript><p class="empty">This list needs JavaScript.</p></noscript>
     <p class="empty" id="empty" hidden></p>
@@ -75,7 +78,7 @@
 </footer>
 <div class="toast glass" id="toast" data-refract hidden>
     <span role="status" id="toast-text"></span>
-    <button type="button" class="btn btn-bar" id="undo">Undo</button>
+    <button type="button" class="btn btn-primary" id="undo">Undo</button>
 </div>
 <template id="row">
     <li class="task">

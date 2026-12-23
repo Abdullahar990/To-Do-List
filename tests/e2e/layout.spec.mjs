@@ -40,11 +40,8 @@ test('the floating bars keep their gap while the list scrolls', async ({ page })
     for (const y of [0, 300, 99999]) {
       await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
       const header = await page.locator('header').boundingBox();
-      const add = await page.locator('form.add').boundingBox();
-      const filters = await page.locator('#filters').boundingBox();
-      const above = width < 700 ? header : add;
-      expect(filters.y - above.y - above.height, `${width}px at ${y}`).toBeGreaterThanOrEqual(10);
-      if (width >= 700) expect(add.y - header.y - header.height).toBeGreaterThanOrEqual(10);
+      const below = await page.locator(width < 700 ? '#filters' : 'form.add').boundingBox();
+      expect(below.y - header.y - header.height, `${width}px at ${y}`).toBeGreaterThanOrEqual(10);
     }
   }
   const last = await page.locator('.task').last().boundingBox();

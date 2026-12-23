@@ -208,3 +208,41 @@ test('the security policy is sent', async ({ page }) => {
   const response = await page.goto('/');
   expect(response.headers()['content-security-policy']).toContain("default-src 'self'");
 });
+
+test('a row names its priority only when it is medium or high, or while editing', async ({ page }) => {
+  await open(page);
+  await expect(row(page, 'Send the lab report').locator('.priority')).toBeVisible();
+  await expect(row(page, 'Call the bank').locator('.priority')).toBeVisible();
+  const low = row(page, 'Book a haircut').locator('.priority');
+  await expect(low).toBeHidden();
+  await page.getByRole('button', { name: 'Book a haircut', exact: true }).click();
+  await expect(page.locator('.task:has(.edit) .priority')).toHaveText('Low priority');
+  await expect(page.locator('.task:has(.edit) .priority')).toBeVisible();
+});
+
+test('the filter is in the top bar on wide screens, under it on phones, and tab order follows', async ({ page, viewport }) => {
+  await open(page);
+  const wide = viewport.width >= 700;
+  await expect(page.locator('header #filters')).toHaveCount(wide ? 1 : 0);
+  await page.getByRole('button', { name: wide ? 'Done' : 'Sort and display' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(wide ? page.getByRole('button', { name: 'Sort and display' }) : page.getByLabel('Task', { exact: true })).toBeFocused();
+  await page.setViewportSize({ width: wide ? 390 : 1440, height: 844 });
+  await expect(page.locator('header #filters')).toHaveCount(wide ? 0 : 1);
+  await show(page, 'Late');
+  await expect(page.locator('.task')).toHaveCount(1);
+});
+
+test('on a 390 px phone the countdown and the priority share one line', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, [task('Call', '2027-01-15T12:25', 'medium')]);
+  const [due, priority] = await Promise.all(['.due', '.priority'].map((part) => row(page, 'Call').locator(part).boundingBox()));
+  expect(priority.y).toBe(due.y);
+});
+
+test('the selected thumb sits inside the filter track', async ({ page }) => {
+  await open(page);
+  const [track, thumb] = await Promise.all(['#filters', '#filters .thumb'].map((s) => page.locator(s).boundingBox()));
+  expect(thumb.y).toBeGreaterThanOrEqual(track.y);
+  expect(thumb.y + thumb.height).toBeLessThanOrEqual(track.y + track.height);
+});
