@@ -210,6 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 saveEdit();
+                taskItem.querySelector('.edit-btn').focus();
             }
         });
 
