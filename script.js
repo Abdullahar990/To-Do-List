@@ -26,8 +26,47 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     })();
 
+    const emptyMessage = document.getElementById('empty-message');
+
+    loadTasks();
+
     addTaskBtn.addEventListener('click', addTask);
+    taskInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') addTask();
+    });
     sortPriorityBtn.addEventListener('click', sortTasksByPriority);
+
+    function saveTasks() {
+        emptyMessage.hidden = taskList.children.length > 0;
+        const tasks = Array.from(taskList.children, li => ({
+            text: li.querySelector('.task-text').textContent,
+            priority: li.dataset.priority,
+            dueDate: li.dataset.dueDate,
+            completed: li.classList.contains('completed')
+        }));
+        try {
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+        } catch {
+            // Storage can be full or blocked; the list still works until reload.
+        }
+    }
+
+    function loadTasks() {
+        let tasks = [];
+        try {
+            tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+        } catch {
+            // Unreadable storage: start with an empty list.
+        }
+        tasks.forEach(({ text, priority, dueDate, completed }) => {
+            const li = createTaskElement(text, priority, dueDate);
+            li.querySelector('input[type="checkbox"]').checked = completed;
+            li.classList.toggle('completed', completed);
+            taskList.appendChild(li);
+            taskCounter.increment();
+        });
+        emptyMessage.hidden = tasks.length > 0;
+    }
 
     function addTask() {
         const text = taskInput.value.trim();
@@ -46,6 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
         dueDateInput.value = '';
         prioritySelect.value = 'low'; 
         taskCounter.increment();
+        saveTasks();
     }
 
     function createTaskElement(text, priority, dueDate) {
@@ -56,6 +96,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
+        checkbox.setAttribute('aria-label', `Mark "${text}" as done`);
         checkbox.addEventListener('change', toggleComplete);
 
         const textSpan = document.createElement('span');
@@ -112,6 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (timerInterval) clearInterval(timerInterval);
         taskItem.remove();
         taskCounter.decrement();
+        saveTasks();
     }
 
     function toggleComplete(e) {
@@ -122,6 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             li.classList.remove('completed');
         }
+        saveTasks();
     }
 
     function editTask(textElement, taskItem) {
@@ -153,6 +196,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (input.parentNode) {
                 input.replaceWith(textElement);
             }
+            saveTasks();
         };
 
         input.addEventListener('keydown', (e) => {
@@ -173,7 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (distance < 0) {
                 displayElement.textContent = 'Overdue';
-                displayElement.style.color = 'red';
+                displayElement.style.color = '#a30015';
                 taskItem.classList.add('overdue');
                 return false; 
             }
@@ -227,5 +271,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         items.forEach(item => taskList.appendChild(item));
+        saveTasks();
     }
 });

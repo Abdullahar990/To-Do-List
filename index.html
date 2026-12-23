@@ -3,7 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>To-Do List</title>
+    <title>To-Do List with priorities and countdowns</title>
+    <meta name="description" content="A plain JavaScript to-do list with priorities, due dates and live countdowns. Tasks stay in your browser.">
+    <meta property="og:title" content="To-Do List with priorities and countdowns">
+    <meta property="og:description" content="A plain JavaScript to-do list with priorities, due dates and live countdowns.">
+    <meta property="og:image" content="https://abdullah-todo-list.vercel.app/og.png">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230062cc%27/%3E%3Cpath d=%27M8 17l5 5 11-12%27 fill=%27none%27 stroke=%27white%27 stroke-width=%274%27/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -28,6 +33,8 @@
         <div class="counter-section">
             <span>Total Tasks: <span id="task-counter">0</span></span>
         </div>
+
+        <p id="empty-message">No tasks yet. Add a task and a due date above. Tasks are saved only in this browser.</p>
 
         <ul id="task-list">
         </ul>
