@@ -1,0 +1,210 @@
+import { add, expect, open, row, SAMPLE, saved, show, task, test, texts } from './fixtures.mjs';
+
+test('add with Enter, with and without a date, and keep both after a reload', async ({ page }) => {
+  await open(page, null);
+  await expect(page.locator('#empty')).toContainText('No tasks yet');
+  await expect(page.getByText('Tasks are saved only in this browser.')).toBeVisible();
+  await add(page, 'No date here');
+  await page.getByLabel('Due').selectOption('tomorrow');
+  await page.getByLabel('Priority', { exact: true }).selectOption('high');
+  await add(page, 'Dated');
+  await expect(page.getByLabel('Due')).toHaveValue('');
+  await expect(page.getByLabel('Priority', { exact: true })).toHaveValue('low');
+  await page.reload();
+  expect(await saved(page)).toEqual([task('No date here'), task('Dated', '2027-01-16T23:59', 'high')]);
+  await expect(row(page, 'Dated')).toContainText('Tomorrow');
+  await expect(row(page, 'Dated')).toContainText('High priority');
+  await expect(page.locator('#count')).toHaveText('2 to do');
+});
+
+test('pick a date and time', async ({ page }) => {
+  await open(page, []);
+  await page.getByLabel('Due').selectOption('pick');
+  await add(page, 'Waits for the date');
+  expect(await saved(page)).toEqual([]);
+  await page.getByLabel('Date and time').fill('2027-01-18T09:15');
+  await page.getByRole('button', { name: 'Add task' }).click();
+  await expect(row(page, 'Waits for the date')).toContainText('In 3 days, 09:15');
+  await expect(page.getByLabel('Date and time')).toBeHidden();
+});
+
+test('blank text adds nothing', async ({ page }) => {
+  await open(page, []);
+  await add(page, '   ');
+  await expect(page.locator('.task')).toHaveCount(0);
+});
+
+test('old and malformed saved data loads safely', async ({ page }) => {
+  await open(page, JSON.stringify([null, { text: 5 }, task('Old one', '2027-01-20T09:00', 'medium', true), task('bad date', 'soon')]));
+  expect(await texts(page)).toEqual(['Old one']);
+});
+
+test('unreadable storage starts an empty list that still works', async ({ page }) => {
+  await open(page, '{not json');
+  await add(page, 'Fresh');
+  expect(await saved(page)).toEqual([task('Fresh')]);
+});
+
+test('blocked storage still gives a working list', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const name of ['getItem', 'setItem']) Storage.prototype[name] = () => { throw new DOMException('blocked'); };
+  });
+  await page.goto('/');
+  await add(page, 'Kept until reload');
+  await expect(page.locator('.task')).toHaveCount(1);
+});
+
+test('markup in a task is shown as text', async ({ page }) => {
+  await open(page, [task('<img src=x onerror=alert(1)>')]);
+  expect(await texts(page)).toEqual(['<img src=x onerror=alert(1)>']);
+  await expect(page.locator('.list img')).toHaveCount(0);
+});
+
+test('order, filters and the line of numbers are right and remembered', async ({ page }) => {
+  await open(page);
+  expect(await texts(page, '#open')).toEqual(['Send the lab report', 'Call the bank', 'Buy printer paper', 'Return the library books', 'Book a haircut']);
+  expect(await texts(page, '#done')).toEqual(['Water the plants']);
+  await expect(page.locator('#count')).toHaveText('5 to do, 1 late');
+  await expect(row(page, 'Send the lab report')).toContainText('2 days late');
+  await show(page, 'Today');
+  expect(await texts(page)).toEqual(['Call the bank']);
+  await show(page, 'Late');
+  expect(await texts(page)).toEqual(['Send the lab report']);
+  await page.getByRole('button', { name: 'Sort and display' }).click();
+  await page.getByLabel('Sort by priority').check();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Late' })).toHaveAttribute('aria-pressed', 'true');
+  await show(page, 'All');
+  expect(await texts(page, '#open')).toEqual(['Send the lab report', 'Call the bank', 'Buy printer paper', 'Return the library books', 'Book a haircut']);
+  expect(await saved(page)).toEqual(SAMPLE);
+});
+
+test('each filter has its own empty sentence, and a new task is never added out of sight', async ({ page }) => {
+  await open(page, []);
+  for (const [name, sentence] of [['Today', 'Nothing due today.'], ['Late', 'Nothing is late.'], ['Done', 'Nothing done yet.']]) {
+    await show(page, name);
+    await expect(page.locator('#empty')).toHaveText(sentence);
+  }
+  await add(page, 'Visible');
+  await expect(row(page, 'Visible')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('completing moves the task to Done and back', async ({ page }) => {
+  await open(page);
+  await page.getByRole('checkbox', { name: 'Mark "Call the bank" as done' }).check();
+  await page.clock.runFor(500);
+  expect(await texts(page, '#done')).toContain('Call the bank');
+  expect((await saved(page))[1].completed).toBe(true);
+  await page.getByRole('checkbox', { name: 'Mark "Call the bank" as done' }).uncheck();
+  await page.clock.runFor(500);
+  expect(await texts(page, '#open')).toContain('Call the bank');
+});
+
+test('edit in place: Enter saves, Escape cancels, empty keeps the old text', async ({ page }) => {
+  await open(page);
+  const field = page.getByRole('textbox', { name: 'Edit task' });
+  await page.getByRole('button', { name: 'Book a haircut', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await field.fill('Book a dentist');
+  await page.keyboard.press('Escape');
+  await expect(row(page, 'Book a haircut')).toBeVisible();
+  await page.getByRole('button', { name: 'Book a haircut', exact: true }).click();
+  await field.fill('  ');
+  await page.keyboard.press('Enter');
+  await expect(row(page, 'Book a haircut')).toBeVisible();
+  await page.getByRole('button', { name: 'Book a haircut', exact: true }).click();
+  await field.fill('Book a dentist');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Book a dentist', exact: true })).toBeFocused();
+  expect((await saved(page))[3].text).toBe('Book a dentist');
+});
+
+test('undo puts a deleted task back in its exact place, by keyboard', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Delete "Call the bank"' }).focus();
+  await page.keyboard.press('Enter');
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeFocused();
+  await page.clock.runFor(60_000);
+  await expect(undo).toBeVisible(); // it waits while focused
+  await page.keyboard.press('Enter');
+  expect(await saved(page)).toEqual(SAMPLE);
+  await expect(page.getByRole('button', { name: 'Delete "Call the bank"' })).toBeFocused();
+});
+
+test('the undo toast stays 6 seconds, waits under the pointer, then goes', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Delete "Call the bank"' }).click();
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await page.clock.runFor(6000);
+  await expect(undo).toBeVisible();
+  await undo.hover();
+  await page.clock.runFor(30_000);
+  await expect(undo).toBeVisible();
+  await page.mouse.move(0, 300);
+  await page.clock.runFor(7000);
+  await expect(undo).toBeHidden();
+  expect(await saved(page)).toHaveLength(SAMPLE.length - 1);
+});
+
+test('two tabs: neither loses the other\'s changes', async ({ page, context }) => {
+  await open(page, [task('Shared')]);
+  const other = await context.newPage();
+  await other.goto('/');
+  await add(other, 'From the second tab');
+  await expect(row(page, 'From the second tab')).toBeVisible();
+  await add(page, 'From the first tab');
+  await expect(row(other, 'From the first tab')).toBeVisible();
+  expect((await saved(page)).map((t) => t.text)).toEqual(['Shared', 'From the second tab', 'From the first tab']);
+});
+
+test('two tabs: an open edit survives a change elsewhere, even a delete', async ({ page, context }) => {
+  await open(page, [task('Mine'), task('Other')]);
+  const other = await context.newPage();
+  await other.goto('/');
+  await page.getByRole('button', { name: 'Mine', exact: true }).click();
+  const field = page.getByRole('textbox', { name: 'Edit task' });
+  await field.fill('Mine, edited');
+  await add(other, 'Third');
+  await expect(row(page, 'Third')).toBeVisible();
+  await expect(field).toHaveValue('Mine, edited');
+  await expect(field).toBeFocused();
+  await other.getByRole('button', { name: 'Delete "Mine"' }).click();
+  await expect(row(page, 'Mine, edited')).toBeVisible();
+  expect((await saved(page)).map((t) => t.text)).toEqual(['Other', 'Third', 'Mine, edited']);
+});
+
+test('the countdown updates once a minute, then every second', async ({ page }) => {
+  await open(page, [task('Soon', '2027-01-15T12:03')]);
+  const due = row(page, 'Soon').locator('.due');
+  await expect(due).toHaveText('Today, 12:03, in 3 min');
+  await page.clock.runFor(60_100);
+  await expect(due).toHaveText('Today, 12:03, in 2 min');
+  await page.clock.runFor(90_000);
+  await expect(due).toContainText(/in (29|30) sec/);
+  await page.clock.runFor(31_000);
+  await expect(due).toHaveText('Late since 12:03');
+});
+
+test('across midnight: today becomes late, tomorrow becomes today', async ({ page }) => {
+  await open(page, [task('Tonight', '2027-01-15T23:59'), task('Next', '2027-01-16T23:59')], { at: new Date('2027-01-15T23:58:00Z') });
+  await expect(row(page, 'Tonight')).toContainText('Today, in 1 min');
+  await page.clock.runFor(150_000);
+  await expect(row(page, 'Tonight')).toContainText('1 day late');
+  await expect(row(page, 'Next').locator('.due')).toHaveText('Today');
+});
+
+test('across the clock change: tomorrow is still one day away', async ({ page }) => {
+  await open(page, [], { at: new Date('2027-03-27T23:30:00Z') });
+  await page.getByLabel('Due').selectOption('tomorrow');
+  await add(page, 'Spring');
+  await expect(row(page, 'Spring').locator('.due')).toHaveText('Tomorrow');
+  await page.clock.runFor(3_600_000); // to 00:30 on the night the clocks move
+  await expect(row(page, 'Spring').locator('.due')).toHaveText('Today');
+});
+
+test('the security policy is sent', async ({ page }) => {
+  const response = await page.goto('/');
+  expect(response.headers()['content-security-policy']).toContain("default-src 'self'");
+});

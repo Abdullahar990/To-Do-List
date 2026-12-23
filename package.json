@@ -1,0 +1,13 @@
+{
+  "name": "to-do-list",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "TZ=Europe/London node --test tests/tasks.test.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1"
+  }
+}

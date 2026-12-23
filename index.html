@@ -2,44 +2,93 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>To-Do List with priorities and countdowns</title>
-    <meta name="description" content="A plain JavaScript to-do list with priorities, due dates and live countdowns. Tasks stay in your browser.">
+    <meta name="description" content="A to-do list with priorities and due dates in plain words. Tasks stay in your browser.">
     <meta property="og:title" content="To-Do List with priorities and countdowns">
-    <meta property="og:description" content="A plain JavaScript to-do list with priorities, due dates and live countdowns.">
+    <meta property="og:description" content="A to-do list with priorities and due dates in plain words.">
     <meta property="og:image" content="https://abdullah-todo-list.vercel.app/og.png">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230062cc%27/%3E%3Cpath d=%27M8 17l5 5 11-12%27 fill=%27none%27 stroke=%27white%27 stroke-width=%274%27/%3E%3C/svg%3E">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%239c2a68%27/%3E%3Cpath d=%27M8 17l5 5 11-12%27 fill=%27none%27 stroke=%27white%27 stroke-width=%274%27/%3E%3C/svg%3E">
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="glass.css">
     <link rel="stylesheet" href="style.css">
+    <script type="module" src="script.js"></script>
 </head>
 <body>
-    <div class="container">
+<!-- Icons: Lucide -->
+<div class="top" data-size="top">
+    <header class="topbar glass" data-refract>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>
         <h1>To-Do List</h1>
-        
-        <div class="input-section">
-            <input type="text" id="task-text" placeholder="Enter task..." aria-label="Task description">
-            
-            <select id="priority-select" aria-label="Priority">
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-            </select>
-            
-            <input type="datetime-local" id="due-date" aria-label="Due date">
-            
-            <button id="add-task-btn">Add Task</button>
-            <button id="sort-priority-btn">Sort by Priority</button>
-        </div>
-
-        <div class="counter-section">
-            <span>Total Tasks: <span id="task-counter">0</span></span>
-        </div>
-
-        <p id="empty-message">No tasks yet. Add a task and a due date above. Tasks are saved only in this browser.</p>
-
-        <ul id="task-list">
-        </ul>
+        <button type="button" class="icon-btn" id="options" aria-label="Sort and display" aria-expanded="false" aria-controls="menu">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg>
+        </button>
+    </header>
+    <div class="menu glass" id="menu" role="group" aria-label="Sort and display" data-refract hidden>
+        <label class="row">Sort by date <input type="radio" name="sort" value="date"></label>
+        <label class="row">Sort by priority <input type="radio" name="sort" value="priority"></label>
+        <label class="row">Dark appearance <input type="checkbox" class="switch" id="dark" role="switch"></label>
     </div>
-
-    <script src="script.js"></script>
+    <form class="add glass" id="add" data-size="add" data-refract>
+        <div class="line">
+            <input type="text" id="task-text" placeholder="Add a task" aria-label="Task" autocomplete="off" enterkeyhint="done">
+            <button class="btn btn-primary" aria-label="Add task">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span>Add</span>
+            </button>
+        </div>
+        <div class="line extras">
+            <select id="due" aria-label="Due">
+                <option value="">No date</option>
+                <option value="today">Today</option>
+                <option value="tomorrow">Tomorrow</option>
+                <option value="week">Next week</option>
+                <option value="pick">Pick date</option>
+            </select>
+            <select id="priority" aria-label="Priority">
+                <option value="low">Low priority</option>
+                <option value="medium">Medium priority</option>
+                <option value="high">High priority</option>
+            </select>
+            <input type="datetime-local" id="when" aria-label="Date and time" required disabled hidden>
+        </div>
+    </form>
+</div>
+<main>
+    <div class="filters">
+        <div class="segmented glass" id="filters" role="group" aria-label="Show" data-refract>
+            <span class="thumb" aria-hidden="true"></span>
+            <button type="button" value="all">All</button>
+            <button type="button" value="today">Today</button>
+            <button type="button" value="late">Late</button>
+            <button type="button" value="done">Done</button>
+        </div>
+    </div>
+    <p id="count" aria-live="polite"></p>
+    <noscript><p class="empty">This list needs JavaScript.</p></noscript>
+    <p class="empty" id="empty" hidden></p>
+    <ul class="list" id="open" aria-label="To do"></ul>
+    <h2 id="done-title" hidden>Done</h2>
+    <ul class="list" id="done" aria-label="Done" hidden></ul>
+</main>
+<footer>
+    <p>Tasks are saved only in this browser.</p>
+</footer>
+<div class="toast glass" id="toast" data-refract hidden>
+    <span role="status" id="toast-text"></span>
+    <button type="button" class="btn btn-bar" id="undo">Undo</button>
+</div>
+<template id="row">
+    <li class="task">
+        <label class="tick"><input type="checkbox"></label>
+        <div class="body">
+            <button type="button" class="text"></button>
+            <p class="meta">
+                <span class="due"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span></span></span>
+                <span class="priority"><i aria-hidden="true"></i><span></span></span>
+            </p>
+        </div>
+        <button type="button" class="icon-btn delete"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6"/></svg></button>
+    </li>
+</template>
 </body>
 </html>

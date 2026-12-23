@@ -1,0 +1,13 @@
+tests
+node_modules
+package.json
+package-lock.json
+playwright.config.mjs
+lighthouserc.json
+playwright-report
+test-results
+.lighthouseci
+.github
+.env*
+README.md
+CREDITS.md

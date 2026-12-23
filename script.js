@@ -1,285 +1,270 @@
-document.addEventListener('DOMContentLoaded', () => {
-    const taskInput = document.getElementById('task-text');
-    const prioritySelect = document.getElementById('priority-select');
-    const dueDateInput = document.getElementById('due-date');
-    const addTaskBtn = document.getElementById('add-task-btn');
-    const sortPriorityBtn = document.getElementById('sort-priority-btn');
-    const taskList = document.getElementById('task-list');
-    const taskCounterDisplay = document.getElementById('task-counter');
+import { initRefraction } from './glass.js';
+import { countWords, dueFor, dueWords, merge, nextTick, parseTasks, view } from './tasks.js';
 
-    const taskCounter = (() => {
-        let count = 0;
-        return {
-            increment: () => {
-                count++;
-                updateDisplay();
-            },
-            decrement: () => {
-                count--;
-                updateDisplay();
-            },
-            getCount: () => count
-        };
+const byId = (id) => document.getElementById(id);
+const [form, textInput, due, priority, when, filters, menu, options, dark, openList, doneList, doneTitle, empty, count, toast, undo] =
+  ['add', 'task-text', 'due', 'priority', 'when', 'filters', 'menu', 'options', 'dark', 'open', 'done', 'done-title', 'empty', 'count', 'toast', 'undo'].map(byId);
+const EMPTY = {
+  all: 'No tasks yet. Type one in the box and press Enter.',
+  today: 'Nothing due today.',
+  late: 'Nothing is late.',
+  done: 'Nothing done yet.',
+};
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const rows = new WeakMap(); // task -> its row
+const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const write = (key, value) => {
+  try { localStorage.setItem(key, value); } catch {} // full or blocked: the list still works until reload
+};
 
-        function updateDisplay() {
-            taskCounterDisplay.textContent = count;
-        }
-    })();
+let tasks = parseTasks(read('tasks'));
+let filter = Object.hasOwn(EMPTY, read('filter')) ? read('filter') : 'all';
+let sort = read('sort') === 'priority' ? 'priority' : 'date';
+let editing = null; // { task, input, finish }
+let rendering = false;
+let timer;
 
-    const emptyMessage = document.getElementById('empty-message');
+const save = () => write('tasks', JSON.stringify(tasks));
 
-    loadTasks();
+function rowFor(task) {
+  let li = rows.get(task);
+  if (li) return li;
+  li = byId('row').content.firstElementChild.cloneNode(true);
+  rows.set(task, li);
+  li.querySelector('input').addEventListener('change', (event) => {
+    task.completed = event.target.checked;
+    save();
+    fill(li, task, new Date());
+    setTimeout(render, calm.matches ? 0 : 450); // the check fills before the row moves
+  });
+  li.querySelector('.text').addEventListener('click', () => edit(task, li));
+  li.querySelector('.delete').addEventListener('click', (event) => remove(task, li, event.detail === 0));
+  return li;
+}
 
-    addTaskBtn.addEventListener('click', addTask);
-    taskInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') addTask();
-    });
-    sortPriorityBtn.addEventListener('click', sortTasksByPriority);
+function fill(li, task, now) {
+  const { text, late } = task.completed ? { text: '', late: false } : dueWords(task.dueDate, now);
+  li.classList.toggle('completed', task.completed);
+  li.classList.toggle('late', late);
+  const box = li.querySelector('input');
+  box.checked = task.completed;
+  box.setAttribute('aria-label', `Mark "${task.text}" as done`);
+  const name = li.querySelector('.text');
+  if (name) {
+    name.textContent = task.text;
+    name.disabled = task.completed;
+  }
+  li.querySelector('.due').hidden = !text;
+  li.querySelector('.due span').textContent = text;
+  li.querySelector('.priority').dataset.level = task.priority;
+  li.querySelector('.priority span').textContent = `${task.priority[0].toUpperCase()}${task.priority.slice(1)} priority`;
+  li.querySelector('.delete').setAttribute('aria-label', `Delete "${task.text}"`);
+}
 
-    function saveTasks() {
-        emptyMessage.hidden = taskList.children.length > 0;
-        const tasks = Array.from(taskList.children, li => ({
-            text: li.querySelector('.task-text').textContent,
-            priority: li.dataset.priority,
-            dueDate: li.dataset.dueDate,
-            completed: li.classList.contains('completed')
-        }));
-        try {
-            localStorage.setItem('tasks', JSON.stringify(tasks));
-        } catch {
-            // Storage can be full or blocked; the list still works until reload.
-        }
+function sync(list, shown, now) {
+  const wanted = shown.map((task) => {
+    const li = rowFor(task);
+    fill(li, task, now);
+    return li;
+  });
+  for (const li of [...list.children]) if (!wanted.includes(li)) li.remove();
+  wanted.forEach((li, i) => { if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null); });
+}
+
+function render() {
+  clearTimeout(timer);
+  const now = new Date();
+  let shown = view(tasks, filter, sort, now);
+  // The row being edited is about to leave the list: keep what was typed first.
+  if (editing && ![...shown.open, ...shown.done].includes(editing.task)) {
+    editing.finish(true);
+    return;
+  }
+  const active = document.activeElement;
+  rendering = true; // moving a focused field blurs it, which must not end an edit
+  sync(openList, shown.open, now);
+  sync(doneList, shown.done, now);
+  if (active !== document.activeElement && active.isConnected) active.focus();
+  rendering = false;
+  if (active !== document.activeElement && active !== document.body && !active.isConnected) {
+    (openList.querySelector('input') ?? textInput).focus();
+  }
+  doneList.hidden = !shown.done.length;
+  doneTitle.hidden = !shown.done.length || filter === 'done';
+  empty.hidden = shown.open.length + shown.done.length > 0;
+  empty.textContent = EMPTY[filter];
+  count.textContent = countWords(tasks, now);
+  timer = setTimeout(render, nextTick(tasks, now));
+}
+
+function edit(task, li) {
+  const button = li.querySelector('.text');
+  const input = document.createElement('input');
+  input.className = 'edit';
+  input.value = task.text;
+  input.setAttribute('aria-label', 'Edit task');
+  const before = task.text;
+  const finish = (keep) => {
+    if (editing?.input !== input) return;
+    editing = null;
+    const value = input.value.trim();
+    input.replaceWith(button);
+    if (keep && value && value !== before) {
+      task.text = value;
+      if (!tasks.includes(task)) tasks.push(task); // deleted in another tab while it was being edited
+      save();
     }
+    render();
+  };
+  editing = { task, input, finish };
+  button.replaceWith(input);
+  input.focus();
+  input.addEventListener('keydown', (event) => {
+    if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+    event.preventDefault();
+    finish(event.key === 'Enter');
+    button.focus();
+  });
+  input.addEventListener('blur', () => { if (!rendering) finish(true); });
+}
 
-    function loadTasks() {
-        let tasks = [];
-        try {
-            const stored = JSON.parse(localStorage.getItem('tasks'));
-            if (Array.isArray(stored)) {
-                tasks = stored.filter(task => task && typeof task.text === 'string' &&
-                    ['low', 'medium', 'high'].includes(task.priority) &&
-                    !Number.isNaN(new Date(task.dueDate).getTime()));
-            }
-        } catch {
-            // Unreadable storage: start with an empty list.
-        }
-        tasks.forEach(({ text, priority, dueDate, completed }) => {
-            const li = createTaskElement(text, priority, dueDate);
-            li.querySelector('input[type="checkbox"]').checked = completed === true;
-            li.classList.toggle('completed', completed === true);
-            taskList.appendChild(li);
-            taskCounter.increment();
-        });
-        emptyMessage.hidden = tasks.length > 0;
-    }
+// Undo toast: at least 6 seconds, and it waits while hovered or focused.
+let deleted = null;
+let hideTimer;
+const held = () => toast.matches(':hover, :focus-within');
+function wait() {
+  clearTimeout(hideTimer);
+  if (!held()) hideTimer = setTimeout(hide, 6500);
+}
+function hide() {
+  if (held()) return;
+  toast.hidden = true;
+  deleted = null;
+}
+for (const type of ['pointerenter', 'focusin']) toast.addEventListener(type, () => clearTimeout(hideTimer));
+for (const type of ['pointerleave', 'focusout']) toast.addEventListener(type, () => setTimeout(wait));
 
-    function addTask() {
-        const text = taskInput.value.trim();
-        const priority = prioritySelect.value;
-        const dueDateVal = dueDateInput.value;
+function remove(task, li, byKeyboard) {
+  const index = tasks.indexOf(task);
+  if (index < 0) return;
+  const at = [...li.parentElement.children].indexOf(li);
+  tasks.splice(index, 1);
+  deleted = { task, index };
+  save();
+  render();
+  byId('toast-text').textContent = 'Task deleted';
+  toast.hidden = false;
+  if (byKeyboard) undo.focus();
+  else {
+    const rest = document.querySelectorAll('.list .delete');
+    rest[Math.min(at, rest.length - 1)]?.focus({ preventScroll: true });
+  }
+  wait();
+}
 
-        if (!text || !dueDateVal) {
-            alert('Please fill in both the task text and the due date.');
-            return;
-        }
-
-        const taskItem = createTaskElement(text, priority, dueDateVal);
-        taskList.appendChild(taskItem);
-        
-        taskInput.value = '';
-        dueDateInput.value = '';
-        prioritySelect.value = 'low'; 
-        taskCounter.increment();
-        saveTasks();
-    }
-
-    function createTaskElement(text, priority, dueDate) {
-        const li = document.createElement('li');
-        li.className = `task-item priority-${priority}`;
-        li.dataset.priority = priority;
-        li.dataset.dueDate = dueDate;
-
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.setAttribute('aria-label', `Mark "${text}" as done`);
-        checkbox.addEventListener('change', toggleComplete);
-
-        const textSpan = document.createElement('span');
-        textSpan.className = 'task-text';
-        textSpan.textContent = text;
-        textSpan.addEventListener('click', () => editTask(textSpan, li));
-
-        const metaDiv = document.createElement('div');
-        metaDiv.className = 'task-meta';
-
-        const priorityLabel = document.createElement('small');
-        priorityLabel.textContent = `Priority: ${priority.charAt(0).toUpperCase() + priority.slice(1)}`;
-
-        const dateLabel = document.createElement('small');
-        const dateObj = new Date(dueDate);
-        dateLabel.textContent = `Due: ${dateObj.toLocaleString()}`;
-
-        const countdownSpan = document.createElement('span');
-        countdownSpan.className = 'countdown';
-        countdownSpan.textContent = 'Loading...';
-        
-        metaDiv.appendChild(priorityLabel);
-        metaDiv.appendChild(dateLabel);
-        metaDiv.appendChild(countdownSpan);
-
-        const btnGroup = document.createElement('div');
-        btnGroup.className = 'btn-group';
-
-        const editBtn = document.createElement('button');
-        editBtn.className = 'edit-btn';
-        editBtn.textContent = 'Edit';
-        editBtn.addEventListener('click', () => editTask(textSpan, li));
-
-        const deleteBtn = document.createElement('button');
-        deleteBtn.className = 'delete-btn';
-        deleteBtn.textContent = 'Delete';
-
-        btnGroup.appendChild(editBtn);
-        btnGroup.appendChild(deleteBtn);
-
-        li.appendChild(checkbox);
-        li.appendChild(textSpan);
-        li.appendChild(metaDiv);
-        li.appendChild(btnGroup);
-
-        const timerInterval = startCountdown(countdownSpan, dueDate, li);
-
-        deleteBtn.addEventListener('click', () => deleteTask(li, timerInterval));
-
-        return li;
-    }
-
-    function deleteTask(taskItem, timerInterval) {
-        if (timerInterval) clearInterval(timerInterval);
-        taskItem.remove();
-        taskCounter.decrement();
-        saveTasks();
-    }
-
-    function toggleComplete(e) {
-        const checkbox = e.target;
-        const li = checkbox.closest('li');
-        if (checkbox.checked) {
-            li.classList.add('completed');
-        } else {
-            li.classList.remove('completed');
-        }
-        saveTasks();
-    }
-
-    function editTask(textElement, taskItem) {
-        if (taskItem.classList.contains('completed')) return;
-        if (textElement.tagName === 'INPUT') return; 
-
-        const originalText = textElement.textContent;
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.value = originalText;
-        input.className = 'edit-input'; 
-
-        textElement.replaceWith(input);
-        input.focus();
-
-        let isSaved = false;
-
-        const saveEdit = () => {
-            if (isSaved) return;
-            isSaved = true;
-
-            const newText = input.value.trim();
-            if (newText) {
-                textElement.textContent = newText;
-            } else {
-                textElement.textContent = originalText;
-            }
-            
-            taskItem.querySelector('input[type="checkbox"]')
-                .setAttribute('aria-label', `Mark "${textElement.textContent}" as done`);
-
-            if (input.parentNode) {
-                input.replaceWith(textElement);
-            }
-            saveTasks();
-        };
-
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                saveEdit();
-                taskItem.querySelector('.edit-btn').focus();
-            }
-        });
-
-        input.addEventListener('blur', saveEdit);
-    }
-
-    function startCountdown(displayElement, dueDateStr, taskItem) {
-        const dueDate = new Date(dueDateStr).getTime();
-
-        const updateTimer = () => {
-            const now = new Date().getTime();
-            const distance = dueDate - now;
-
-            if (distance < 0) {
-                displayElement.textContent = 'Overdue';
-                displayElement.style.color = '#a30015';
-                taskItem.classList.add('overdue');
-                return false; 
-            }
-
-            const days = Math.floor(distance / (1000 * 60 * 60 * 24));
-            const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
-            
-            let timeString = '';
-            if (days > 0) timeString += `${days}d `;
-            timeString += `${hours}h ${minutes}m ${seconds}s`;
-
-            displayElement.textContent = timeString;
-            displayElement.style.color = ''; 
-            
-            if (taskItem.classList.contains('overdue')) {
-                taskItem.classList.remove('overdue');
-            }
-            return true;
-        };
-
-        const isRunning = updateTimer();
-
-        if (isRunning) {
-            const interval = setInterval(() => {
-                const stillRunning = updateTimer();
-                if (!stillRunning) {
-                    clearInterval(interval); 
-                }
-            }, 1000);
-            return interval;
-        }
-
-        return null; 
-    }
-
-    function sortTasksByPriority() {
-        const priorityValue = {
-            'high': 3,
-            'medium': 2,
-            'low': 1
-        };
-
-        const items = Array.from(taskList.children);
-        
-        items.sort((a, b) => {
-            const pA = priorityValue[a.dataset.priority] || 0;
-            const pB = priorityValue[b.dataset.priority] || 0;
-            return pB - pA; 
-        });
-
-        items.forEach(item => taskList.appendChild(item));
-        saveTasks();
-    }
+undo.addEventListener('click', () => {
+  if (!deleted) return;
+  const { task, index } = deleted;
+  tasks.splice(Math.min(index, tasks.length), 0, task);
+  deleted = null;
+  save();
+  toast.hidden = true;
+  render();
+  (rows.get(task)?.querySelector('.delete') ?? textInput).focus();
 });
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const text = textInput.value.trim();
+  if (!text) return textInput.focus();
+  const now = new Date();
+  const task = { text, priority: priority.value, dueDate: dueFor(due.value, now, when.value), completed: false };
+  tasks.push(task);
+  save();
+  if (!view([task], filter, sort, now).open.length) setFilter('all'); // never add out of sight
+  else render();
+  form.reset();
+  pick();
+  textInput.focus();
+});
+
+function pick() {
+  when.hidden = when.disabled = due.value !== 'pick';
+}
+due.addEventListener('change', pick);
+
+function moveThumb() {
+  const on = filters.querySelector('[aria-pressed="true"]');
+  const thumb = filters.querySelector('.thumb');
+  thumb.style.setProperty('--x', `${on.offsetLeft}px`);
+  thumb.style.setProperty('--w', `${on.offsetWidth}px`);
+}
+function setFilter(value) {
+  filter = value;
+  write('filter', value);
+  for (const button of filters.querySelectorAll('button')) button.setAttribute('aria-pressed', button.value === value);
+  moveThumb();
+  render();
+}
+filters.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (button) setFilter(button.value);
+});
+
+function openMenu(open) {
+  menu.hidden = !open;
+  options.setAttribute('aria-expanded', open);
+  if (!open) return;
+  dark.checked = document.documentElement.dataset.theme === 'dark';
+  menu.querySelector(`[value="${sort}"]`).focus();
+}
+options.addEventListener('click', () => openMenu(menu.hidden));
+document.addEventListener('pointerdown', (event) => {
+  if (!menu.hidden && !menu.contains(event.target) && !options.contains(event.target)) openMenu(false);
+});
+menu.addEventListener('focusout', (event) => {
+  if (event.relatedTarget && !menu.contains(event.relatedTarget) && event.relatedTarget !== options) openMenu(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || event.defaultPrevented) return;
+  if (!menu.hidden) {
+    openMenu(false);
+    options.focus();
+  } else if (!toast.hidden) {
+    document.activeElement.blur();
+    toast.hidden = true;
+    deleted = null;
+  }
+});
+menu.addEventListener('change', (event) => {
+  if (event.target === dark) {
+    const theme = dark.checked ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    write('theme', theme);
+  } else {
+    sort = event.target.value;
+    write('sort', sort);
+    render();
+  }
+});
+
+// Another tab saved: take its list, so neither tab overwrites the other.
+function reload() {
+  let raw;
+  try { raw = localStorage.getItem('tasks'); } catch { return; }
+  tasks = merge(tasks, parseTasks(raw));
+  render();
+}
+addEventListener('storage', (event) => { if (event.key === 'tasks' || event.key === null) reload(); });
+addEventListener('pageshow', (event) => { if (event.persisted) reload(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+// The page keeps clear of the bars, whatever height they wrap to.
+const sizes = new ResizeObserver((entries) => {
+  for (const { target } of entries) document.documentElement.style.setProperty(`--${target.dataset.size}`, `${target.offsetHeight}px`);
+});
+document.querySelectorAll('[data-size]').forEach((el) => sizes.observe(el));
+new ResizeObserver(moveThumb).observe(filters);
+menu.querySelector(`[value="${sort}"]`).checked = true;
+setFilter(filter);
+initRefraction();
