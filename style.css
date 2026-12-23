@@ -2,7 +2,7 @@
 :root { --late: #a52714; --measure: min(680px, calc(100% - 20px)); }
 :root[data-theme="dark"] { --late: #ffa08f; }
 [hidden]:not(.menu, .toast) { display: none !important; }
-html { scroll-padding: calc(var(--top, 130px) + 76px) 0 calc(var(--add, 0px) + 90px); }
+html { scroll-padding: calc(var(--top, 130px) + 16px) 0 calc(var(--add, 0px) + 90px); }
 body { margin: 0; font-family: var(--font); line-height: 1.45; color: var(--ink); background: var(--bg); }
 h1, h2, p, ul { margin: 0; padding: 0; }
 input:not([type="checkbox"], [type="radio"]), select { min-height: 44px; min-width: 0; border: 0; border-radius: var(--pill); }
@@ -25,7 +25,8 @@ h1 { font-size: 1.0625rem; white-space: nowrap; }
 .extras input { flex: 1 1 100%; }
 
 main { width: var(--measure); margin: 0 auto; padding-bottom: 24px; }
-.filters { position: sticky; top: calc(var(--top, 130px) + 12px); z-index: 4; display: flex; justify-content: center; margin-top: 12px; pointer-events: none; }
+.filters { display: flex; justify-content: center; margin-top: 12px; pointer-events: none; }
+.top .menu { z-index: 2; }
 .segmented { width: min(420px, 100%); pointer-events: auto; }
 .segmented button { padding: 0 8px; }
 #count { min-height: 1.45em; margin: 20px 14px 8px; font-weight: 600; color: var(--ink-2); }
@@ -67,6 +68,8 @@ footer { padding: 8px 16px 32px; text-align: center; font-size: .875rem; color: 
 
 /* Phones: the add bar sits at the bottom, under the thumb. */
 @media (max-width: 699px) {
+  .top { display: flex; flex-direction: column; }
+  .filters { order: 1; }
   .add.glass { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; }
   .extras select { flex: 1 1 130px; }
   .btn-primary { padding: 0 14px; }
@@ -76,14 +79,12 @@ footer { padding: 8px 16px 32px; text-align: center; font-size: .875rem; color: 
   .toast.glass { bottom: calc(var(--add, 140px) + 22px + env(safe-area-inset-bottom)); }
 }
 
-/* Wide screens: place.js puts the filter in the top bar, where it is not glass of its own. */
+/* Wide screens: the filter lies on the top bar, without glass of its own. */
 @media (min-width: 700px) {
-  html { scroll-padding-top: calc(var(--top, 130px) + 16px); }
-  .filters { display: none; }
-  .topbar { display: grid; grid-template-columns: 1fr auto 1fr; }
-  .topbar > .icon-btn { justify-self: end; }
-  .topbar .segmented { position: relative; width: 340px; padding: 0; background: var(--glass-press); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none; }
-  .topbar .segmented .thumb { top: 0; bottom: 0; }
+  .filters { position: absolute; z-index: 1; top: 16px; left: 0; right: 0; margin: 0; }
+  .filters .segmented { position: relative; width: 340px; padding: 0; background: var(--glass-press); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none; }
+  .filters .segmented::before, .filters .segmented::after { content: none; }
+  .filters .segmented .thumb { top: 0; bottom: 0; }
 }
 
 /* Phones: the line under a task also uses the room below the delete button. */

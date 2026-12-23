@@ -9,7 +9,8 @@ for (const colorScheme of ['light', 'dark']) {
     await open(page, undefined, { clock: 'fixed' });
     await expectGlassContrast(page, 'header.topbar');
     await expectGlassContrast(page, 'form.add');
-    if (viewport.width < 700) await expectGlassContrast(page, '#filters'); // else it is part of the top bar
+    // On wide screens the filter lies on the bar, so the pattern has to be behind both.
+    await expectGlassContrast(page, viewport.width < 700 ? '#filters' : '.top');
     await page.getByRole('button', { name: 'Delete "Call the bank"' }).focus();
     await page.keyboard.press('Enter');
     await expectGlassContrast(page, '.toast');

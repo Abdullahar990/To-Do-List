@@ -220,15 +220,19 @@ test('a row names its priority only when it is medium or high, or while editing'
   await expect(page.locator('.task:has(.edit) .priority')).toBeVisible();
 });
 
-test('the filter is in the top bar on wide screens, under it on phones, and tab order follows', async ({ page, viewport }) => {
+test('the filter lies on the top bar on wide screens, under it on phones, and the sort button comes next', async ({ page, viewport }) => {
   await open(page);
+  const onBar = async () => {
+    const [filter, bar] = await Promise.all(['#filters', 'header'].map((s) => page.locator(s).boundingBox()));
+    return filter.y >= bar.y && filter.y + filter.height <= bar.y + bar.height;
+  };
   const wide = viewport.width >= 700;
-  await expect(page.locator('header #filters')).toHaveCount(wide ? 1 : 0);
-  await page.getByRole('button', { name: wide ? 'Done' : 'Sort and display' }).focus();
+  expect(await onBar()).toBe(wide);
+  await page.getByRole('button', { name: 'Done' }).focus();
   await page.keyboard.press('Tab');
-  await expect(wide ? page.getByRole('button', { name: 'Sort and display' }) : page.getByLabel('Task', { exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Sort and display' })).toBeFocused();
   await page.setViewportSize({ width: wide ? 390 : 1440, height: 844 });
-  await expect(page.locator('header #filters')).toHaveCount(wide ? 0 : 1);
+  expect(await onBar()).toBe(!wide);
   await show(page, 'Late');
   await expect(page.locator('.task')).toHaveCount(1);
 });
