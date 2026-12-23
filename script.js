@@ -54,14 +54,19 @@ document.addEventListener('DOMContentLoaded', () => {
     function loadTasks() {
         let tasks = [];
         try {
-            tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+            const stored = JSON.parse(localStorage.getItem('tasks'));
+            if (Array.isArray(stored)) {
+                tasks = stored.filter(task => task && typeof task.text === 'string' &&
+                    ['low', 'medium', 'high'].includes(task.priority) &&
+                    !Number.isNaN(new Date(task.dueDate).getTime()));
+            }
         } catch {
             // Unreadable storage: start with an empty list.
         }
         tasks.forEach(({ text, priority, dueDate, completed }) => {
             const li = createTaskElement(text, priority, dueDate);
-            li.querySelector('input[type="checkbox"]').checked = completed;
-            li.classList.toggle('completed', completed);
+            li.querySelector('input[type="checkbox"]').checked = completed === true;
+            li.classList.toggle('completed', completed === true);
             taskList.appendChild(li);
             taskCounter.increment();
         });
@@ -193,6 +198,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 textElement.textContent = originalText;
             }
             
+            taskItem.querySelector('input[type="checkbox"]')
+                .setAttribute('aria-label', `Mark "${textElement.textContent}" as done`);
+
             if (input.parentNode) {
                 input.replaceWith(textElement);
             }

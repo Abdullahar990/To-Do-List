@@ -20,4 +20,5 @@ Open `index.html` in a browser. There is nothing to install or build.
 ## Known limits
 
 - Tasks stay in one browser on one device. There is no account or sync.
+- With the app open in two tabs, the last change wins.
 - Clearing the browser's site data deletes the tasks.
