@@ -269,4 +269,5 @@ document.querySelectorAll('[data-size]').forEach((el) => sizes.observe(el));
 new ResizeObserver(moveThumb).observe(filters);
 menu.querySelector(`[value="${sort}"]`).checked = true;
 setFilter(filter);
+document.documentElement.dataset.ready = '';
 initRefraction();

@@ -57,3 +57,19 @@ test('links and images answer', async ({ page, request }) => {
   await expectLinks(page, request);
   expect((await request.get('/og.png')).status()).toBe(200);
 });
+
+for (const [name, tasks] of [['an empty list', []], ['three tasks', SAMPLE.slice(0, 3)]]) {
+  test(`nothing moves while a page with ${name} loads on a phone`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium reports layout shifts');
+    await page.setViewportSize({ width: 412, height: 823 });
+    await page.route('**/script.js', async (route) => { await new Promise((done) => setTimeout(done, 500)); await route.continue(); });
+    await page.addInitScript(() => {
+      window.moved = 0;
+      new PerformanceObserver((list) => { for (const e of list.getEntries()) window.moved += e.value; }).observe({ type: 'layout-shift', buffered: true });
+    });
+    await open(page, tasks);
+    await expect(page.locator('footer')).toBeVisible();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await page.evaluate(() => window.moved)).toBeLessThan(0.02);
+  });
+}
