@@ -33,23 +33,50 @@ for (const [name, [tasks, act]] of Object.entries(SCREENS)) {
   });
 }
 
-test('the floating bars keep their gap while the list scrolls', async ({ page }) => {
+test('one bar holds the name, the menu and adding, lines up with the list and leaves the screen free', async ({ page }) => {
   await open(page, Array.from({ length: 30 }, (_, i) => task(`Task ${i}`)), { clock: 'fixed' });
+  await expect(page.locator('.top .glass:not(.menu)')).toHaveCount(1);
+  await expect(page.locator('header.topbar form#add')).toHaveCount(1);
   for (const width of WIDTHS) {
-    await page.setViewportSize({ width, height: 700 });
-    for (const y of [0, 300, 99999]) {
-      await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
-      const header = await page.locator('header').boundingBox();
-      const below = await page.locator(width < 700 ? '#filters' : 'form.add').boundingBox();
-      expect(below.y - header.y - header.height, `${width}px at ${y}`).toBeGreaterThanOrEqual(10);
+    await page.setViewportSize({ width, height: 640 });
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    const [bar, list, filter] = await Promise.all(['header', '#open', '#filters'].map((s) => page.locator(s).boundingBox()));
+    expect(bar.height, `${width}px bar height`).toBeLessThanOrEqual(width >= 900 ? 62 : 120);
+    const boxes = await Promise.all(['#task-text', '#due', '#priority', '#add button', '#options'].map((s) => page.locator(s).boundingBox()));
+    const [text, due, priority, addButton, sort] = boxes;
+    if (width >= 900) {
+      expect(new Set(boxes.map((b) => Math.round(b.y + b.height / 2))).size, `${width}px one row`).toBe(1);
+      expect([...boxes].sort((a, b) => a.x - b.x), `${width}px order`).toEqual(boxes);
+      expect(bar.width, `${width}px container`).toBeGreaterThanOrEqual(840);
+    } else {
+      // two rows, the second from edge to edge: no hole under the icon or the name
+      expect(Math.abs(due.x - bar.x - 8), `${width}px second row left`).toBeLessThan(1);
+      expect(Math.abs(priority.x + priority.width - bar.x - bar.width + 8), `${width}px second row right`).toBeLessThan(1);
+      expect(Math.abs(text.y - addButton.y) + Math.abs(sort.y - addButton.y), `${width}px first row`).toBeLessThan(1);
     }
+    expect(Math.abs(bar.x - list.x), `${width}px left edges`).toBeLessThan(1);
+    expect(Math.abs(bar.x + bar.width - list.x - list.width), `${width}px right edges`).toBeLessThan(1);
+    expect(Math.abs(filter.x - list.x), `${width}px filter edge`).toBeLessThan(1);
+    const above = await page.locator('.listhead').evaluate((el) => document.querySelector('#open').getBoundingClientRect().top - Math.max(...[...el.children].map((c) => c.getBoundingClientRect().bottom)));
+    expect(above, `${width}px gap above the list`).toBeGreaterThanOrEqual(8);
+    await page.evaluate(() => scrollTo({ top: 99999, behavior: 'instant' }));
+    const last = await page.locator('.task').last().boundingBox();
+    expect(last.y + last.height, `${width}px last row`).toBeLessThanOrEqual(640);
   }
-  const last = await page.locator('.task').last().boundingBox();
-  await page.setViewportSize({ width: 390, height: 700 });
-  await page.evaluate(() => scrollTo({ top: 99999, behavior: 'instant' }));
-  const bar = await page.locator('form.add').boundingBox();
-  const row = await page.locator('.task').last().boundingBox();
-  expect(last && row.y + row.height).toBeLessThanOrEqual(bar.y);
+});
+
+test('the bar keeps two rows on the smallest phone with a wide font', async ({ page }) => {
+  await open(page);
+  await page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; letter-spacing: -.02em !important; }' });
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect((await page.locator('header').boundingBox()).height).toBeLessThanOrEqual(120);
+});
+
+test('the ring around a task being edited stays off its due line', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Call the bank', exact: true }).click();
+  const ring = await page.getByRole('textbox', { name: 'Edit task' }).evaluate((el) => parseFloat(getComputedStyle(el).outlineOffset) + parseFloat(getComputedStyle(el).outlineWidth));
+  expect(ring).toBeLessThanOrEqual(0);
 });
 
 test('links and images answer', async ({ page, request }) => {

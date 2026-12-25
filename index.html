@@ -17,20 +17,32 @@
 <body>
 <!-- Icons: Lucide -->
 <div class="top" data-size="top">
-    <div class="filters">
-        <div class="segmented glass" id="filters" role="group" aria-label="Show" data-refract>
-            <span class="thumb" aria-hidden="true"></span>
-            <button type="button" value="all">All</button>
-            <button type="button" value="today">Today</button>
-            <button type="button" value="late">Late</button>
-            <button type="button" value="done">Done</button>
-        </div>
-    </div>
     <header class="topbar glass" data-refract>
         <div class="brand">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>
             <h1>To-Do List</h1>
         </div>
+        <form class="add" id="add">
+            <input type="text" id="task-text" placeholder="Add a task" aria-label="Task" autocomplete="off" enterkeyhint="done">
+            <div class="extras">
+                <select id="due" aria-label="Due">
+                    <option value="">No date</option>
+                    <option value="today">Today</option>
+                    <option value="tomorrow">Tomorrow</option>
+                    <option value="week">Next week</option>
+                    <option value="pick">Pick date</option>
+                </select>
+                <select id="priority" aria-label="Priority">
+                    <option value="low">Low priority</option>
+                    <option value="medium">Medium priority</option>
+                    <option value="high">High priority</option>
+                </select>
+                <input type="datetime-local" id="when" aria-label="Date and time" required disabled hidden>
+            </div>
+            <button class="btn btn-primary" aria-label="Add task">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span>Add</span>
+            </button>
+        </form>
         <button type="button" class="icon-btn" id="options" aria-label="Sort and display" aria-expanded="false" aria-controls="menu">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg>
         </button>
@@ -40,34 +52,24 @@
         <label class="row">Sort by priority <input type="radio" name="sort" value="priority"></label>
         <label class="row">Dark appearance <input type="checkbox" class="switch" id="dark" role="switch"></label>
     </div>
-    <form class="add glass" id="add" data-size="add" data-refract>
-        <div class="line">
-            <input type="text" id="task-text" placeholder="Add a task" aria-label="Task" autocomplete="off" enterkeyhint="done">
-            <button class="btn btn-primary" aria-label="Add task">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span>Add</span>
-            </button>
-        </div>
-        <div class="line extras">
-            <select id="due" aria-label="Due">
-                <option value="">No date</option>
-                <option value="today">Today</option>
-                <option value="tomorrow">Tomorrow</option>
-                <option value="week">Next week</option>
-                <option value="pick">Pick date</option>
-            </select>
-            <select id="priority" aria-label="Priority">
-                <option value="low">Low priority</option>
-                <option value="medium">Medium priority</option>
-                <option value="high">High priority</option>
-            </select>
-            <input type="datetime-local" id="when" aria-label="Date and time" required disabled hidden>
-        </div>
-    </form>
 </div>
 <main>
-    <p id="count" aria-live="polite"></p>
+    <div class="listhead" hidden>
+        <div class="segmented" id="filters" role="group" aria-label="Show">
+            <span class="thumb" aria-hidden="true"></span>
+            <button type="button" value="all">All</button>
+            <button type="button" value="today">Today</button>
+            <button type="button" value="late">Late</button>
+            <button type="button" value="done">Done</button>
+        </div>
+        <p id="count" aria-live="polite"></p>
+    </div>
     <noscript><p class="empty">This list needs JavaScript.</p></noscript>
-    <p class="empty" id="empty" hidden></p>
+    <div class="empty" id="empty" hidden>
+        <h2 id="empty-title"></h2>
+        <p id="empty-text"></p>
+        <button type="button" class="btn btn-primary" id="start"></button>
+    </div>
     <ul class="list" id="open" aria-label="To do"></ul>
     <h2 id="done-title" hidden>Done</h2>
     <ul class="list" id="done" aria-label="Done" hidden></ul>

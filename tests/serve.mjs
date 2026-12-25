@@ -14,6 +14,8 @@ createServer(async (request, response) => {
     for (const { key, value } of headers) response.setHeader(key, value);
     response.writeHead(200, { 'Content-Type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
   } catch {
-    response.writeHead(404).end();
+    // Vercel does the same with 404.html.
+    for (const { key, value } of headers) response.setHeader(key, value);
+    response.writeHead(404, { 'Content-Type': TYPES['.html'] }).end(await readFile(new URL('404.html', root)));
   }
 }).listen(Number(process.argv[2] ?? 3490), '127.0.0.1', () => console.log('Ready'));

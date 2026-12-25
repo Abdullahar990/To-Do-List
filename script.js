@@ -4,8 +4,11 @@ import { countWords, dueFor, dueWords, merge, nextTick, parseTasks, view } from 
 const byId = (id) => document.getElementById(id);
 const [form, textInput, due, priority, when, filters, menu, options, dark, openList, doneList, doneTitle, empty, count, toast, undo] =
   ['add', 'task-text', 'due', 'priority', 'when', 'filters', 'menu', 'options', 'dark', 'open', 'done', 'done-title', 'empty', 'count', 'toast', 'undo'].map(byId);
+// [heading, sentence, button that puts the cursor in the task field]
+const START = ['No tasks yet', 'Type what you need to do in the box above and press Enter. A date and a priority are optional.', 'Write your first task'];
+const ALL_DONE = ['All done', 'Nothing is left on your list.', 'Add another task'];
 const EMPTY = {
-  all: 'No tasks yet. Type one in the box and press Enter.',
+  all: '',
   today: 'Nothing due today.',
   late: 'Nothing is late.',
   done: 'Nothing done yet.',
@@ -91,8 +94,19 @@ function render() {
   }
   doneList.hidden = !shown.done.length;
   doneTitle.hidden = !shown.done.length || filter === 'done';
-  empty.hidden = shown.open.length + shown.done.length > 0;
-  empty.textContent = EMPTY[filter];
+  // With no tasks there is nothing to filter, whichever filter is remembered.
+  filters.parentElement.hidden = !tasks.length;
+  if (!tasks.length && filters.contains(active)) textInput.focus();
+  // Under All, an empty open list is a finished one.
+  const nothing = !shown.open.length && (filter === 'all' || !shown.done.length);
+  const allDone = nothing && filter === 'all' && tasks.length > 0;
+  empty.hidden = !nothing;
+  count.classList.toggle('quiet', allDone);
+  const [title, sentence, action] = !tasks.length ? START : allDone ? ALL_DONE : ['', EMPTY[filter], ''];
+  byId('empty-title').textContent = title;
+  byId('empty-text').textContent = sentence;
+  byId('start').textContent = action;
+  for (const part of [byId('empty-title'), byId('start')]) part.hidden = !action;
   count.textContent = countWords(tasks, now);
   timer = setTimeout(render, nextTick(tasks, now));
 }
@@ -174,6 +188,7 @@ undo.addEventListener('click', () => {
   (row?.isConnected ? row.querySelector('.delete') : textInput).focus();
 });
 
+byId('start').addEventListener('click', () => textInput.focus());
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const text = textInput.value.trim();
