@@ -9,32 +9,34 @@ input:not([type="checkbox"], [type="radio"]), select { min-height: 44px; min-wid
 
 .top { position: sticky; top: 0; z-index: 10; width: var(--measure); margin: 0 auto; padding-top: 10px; pointer-events: none; }
 .top > * { pointer-events: auto; }
-/* One bar: name, task field and menu, with the date and priority under the field. */
-.topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px; border-radius: 30px; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 0 10px; }
-#options { grid-area: 1 / 3; }
+/* One bar: name, task field, date, priority, Add and sort. Below 900px the date and priority take a second row, edge to edge. */
+.topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 8px; border-radius: 30px; }
+.brand { display: flex; grid-area: 1 / 1; align-items: center; gap: 10px; padding: 0 6px 0 10px; }
+#task-text { grid-area: 1 / 2; }
+.add .btn-primary { grid-area: 1 / 3; }
+#options { grid-area: 1 / 4; }
 h1 { font-size: 1.0625rem; white-space: nowrap; }
 /* .glass sets position: relative, so the class is doubled here. */
 .menu.glass { --glass-tint: color-mix(in srgb, var(--glass-solid) 98%, transparent); --glass-blur: 30px; position: absolute; z-index: 5; top: 68px; }
 .menu input[type="radio"] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 
 .add { display: contents; }
-.line { display: flex; gap: 8px; min-width: 0; }
-.line:not(.extras) { grid-area: 1 / 2; }
-.line input, .line select { flex: 1; padding-left: 16px; background-color: var(--glass-press); }
-.line input::placeholder { color: var(--ink); }
-.extras { grid-area: 2 / 2; flex-wrap: wrap; }
-.extras select { flex: 1 1 130px; font-size: .9375rem; }
+.add input, .add select { padding-left: 16px; background-color: var(--glass-press); }
+.add input::placeholder { color: var(--ink); }
+.extras { display: flex; grid-area: 2 / 1 / auto / -1; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.extras select { flex: 1 1 auto; font-size: .9375rem; }
 .extras input { flex: 1 1 100%; }
 
 main { width: var(--measure); margin: 0 auto; padding-bottom: 24px; }
 /* The filter heads the list it filters. It is content, not glass. */
 .listhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 10px; }
-.listhead ~ .empty { margin-top: 0; }
+.listhead:not([hidden]) ~ .empty { margin-top: 0; }
 .segmented { position: relative; flex: 0 1 380px; background: var(--surface-2); }
 .segmented button { padding: 0 8px; }
 #count { margin-right: 14px; font-weight: 600; color: var(--ink-2); }
-.empty { margin-top: 12px; padding: 48px 24px; text-align: center; border-radius: var(--r-card); background: var(--surface); }
+/* The All done card says it on screen; screen readers still hear the count. */
+#count.quiet { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.empty { margin-top: 16px; padding: 48px 24px; text-align: center; border-radius: var(--r-card); background: var(--surface); }
 .empty h2 { margin: 0 0 8px; font-size: 1.5rem; letter-spacing: -.015em; }
 .empty p { max-width: 24rem; margin: 0 auto; color: var(--ink-2); text-wrap: balance; }
 .empty .btn { margin-top: 20px; }
@@ -77,12 +79,22 @@ footer { padding: 8px 16px 96px; text-align: center; font-size: .875rem; color: 
 .toast.glass { position: fixed; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 20px); padding: 6px 6px 6px 22px; }
 .toast[hidden] { visibility: hidden; }
 
+@media (min-width: 900px) {
+  :root { --measure: min(860px, calc(100% - 20px)); }
+  .topbar { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto; }
+  .extras { display: contents; }
+  #due { grid-area: 1 / 3; }
+  #priority { grid-area: 1 / 4; }
+  .add .btn-primary { grid-area: 1 / 5; }
+  #options { grid-area: 1 / 6; }
+  #when { grid-area: 2 / 1 / auto / -1; }
+}
+
 /* Phones: two rows. The list icon stands for the name, so the field gets the width. */
 @media (max-width: 699px) {
   .brand { gap: 0; padding: 0 2px 0 8px; }
   h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .extras { grid-column: 1 / -1; }
-  .extras select { flex: 1 1 auto; padding-right: 34px; padding-left: 12px; }
+  .add select { padding-right: 34px; padding-left: 12px; }
   .btn-primary { padding: 0 14px; }
   .add .btn-primary span { display: none; }
   .listhead { flex-direction: column; gap: 0; align-items: stretch; margin-top: 12px; }

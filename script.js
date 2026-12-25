@@ -94,10 +94,15 @@ function render() {
   }
   doneList.hidden = !shown.done.length;
   doneTitle.hidden = !shown.done.length || filter === 'done';
-  // Under All, an empty open list is either a first visit or a finished list.
+  // With no tasks there is nothing to filter, whichever filter is remembered.
+  filters.parentElement.hidden = !tasks.length;
+  if (!tasks.length && filters.contains(active)) textInput.focus();
+  // Under All, an empty open list is a finished one.
   const nothing = !shown.open.length && (filter === 'all' || !shown.done.length);
+  const allDone = nothing && filter === 'all' && tasks.length > 0;
   empty.hidden = !nothing;
-  const [title, sentence, action] = filter !== 'all' ? ['', EMPTY[filter], ''] : tasks.length ? ALL_DONE : START;
+  count.classList.toggle('quiet', allDone);
+  const [title, sentence, action] = !tasks.length ? START : allDone ? ALL_DONE : ['', EMPTY[filter], ''];
   byId('empty-title').textContent = title;
   byId('empty-text').textContent = sentence;
   byId('start').textContent = action;

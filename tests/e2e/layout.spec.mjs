@@ -41,7 +41,19 @@ test('one bar holds the name, the menu and adding, lines up with the list and le
     await page.setViewportSize({ width, height: 640 });
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     const [bar, list, filter] = await Promise.all(['header', '#open', '#filters'].map((s) => page.locator(s).boundingBox()));
-    expect(bar.height, `${width}px bar height`).toBeLessThanOrEqual(120);
+    expect(bar.height, `${width}px bar height`).toBeLessThanOrEqual(width >= 900 ? 62 : 120);
+    const boxes = await Promise.all(['#task-text', '#due', '#priority', '#add button', '#options'].map((s) => page.locator(s).boundingBox()));
+    const [text, due, priority, addButton, sort] = boxes;
+    if (width >= 900) {
+      expect(new Set(boxes.map((b) => Math.round(b.y + b.height / 2))).size, `${width}px one row`).toBe(1);
+      expect([...boxes].sort((a, b) => a.x - b.x), `${width}px order`).toEqual(boxes);
+      expect(bar.width, `${width}px container`).toBeGreaterThanOrEqual(840);
+    } else {
+      // two rows, the second from edge to edge: no hole under the icon or the name
+      expect(Math.abs(due.x - bar.x - 8), `${width}px second row left`).toBeLessThan(1);
+      expect(Math.abs(priority.x + priority.width - bar.x - bar.width + 8), `${width}px second row right`).toBeLessThan(1);
+      expect(Math.abs(text.y - addButton.y) + Math.abs(sort.y - addButton.y), `${width}px first row`).toBeLessThan(1);
+    }
     expect(Math.abs(bar.x - list.x), `${width}px left edges`).toBeLessThan(1);
     expect(Math.abs(bar.x + bar.width - list.x - list.width), `${width}px right edges`).toBeLessThan(1);
     expect(Math.abs(filter.x - list.x), `${width}px filter edge`).toBeLessThan(1);

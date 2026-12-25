@@ -18,9 +18,9 @@ const click = (page, name) => page.getByRole('button', { name }).first().click()
 const STATES = {
   empty: [[]],
   'empty-typing': [[], (page) => page.getByLabel('Task', { exact: true }).fill('Ring the dentist about the appointment next week please')],
-  'empty-today': [[], (page) => show(page, 'Today')],
+  'empty-today': [[task('Someday')], (page) => show(page, 'Today')],
   'empty-late': [SAMPLE.slice(1), (page) => show(page, 'Late')],
-  'empty-done': [[], (page) => show(page, 'Done')],
+  'empty-done': [[task('Someday')], (page) => show(page, 'Done')],
   'empty-pick': [[], (page) => page.getByLabel('Due').selectOption('pick')],
   'empty-menu': [[], (page) => click(page, 'Sort and display')],
   'all-done': [[task('Water the plants', '', 'low', true), task('Call the bank', '', 'low', true)]],

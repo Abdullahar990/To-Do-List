@@ -23,13 +23,8 @@
             <h1>To-Do List</h1>
         </div>
         <form class="add" id="add">
-            <div class="line">
-                <input type="text" id="task-text" placeholder="Add a task" aria-label="Task" autocomplete="off" enterkeyhint="done">
-                <button class="btn btn-primary" aria-label="Add task">
-                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span>Add</span>
-                </button>
-            </div>
-            <div class="line extras">
+            <input type="text" id="task-text" placeholder="Add a task" aria-label="Task" autocomplete="off" enterkeyhint="done">
+            <div class="extras">
                 <select id="due" aria-label="Due">
                     <option value="">No date</option>
                     <option value="today">Today</option>
@@ -44,6 +39,9 @@
                 </select>
                 <input type="datetime-local" id="when" aria-label="Date and time" required disabled hidden>
             </div>
+            <button class="btn btn-primary" aria-label="Add task">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span>Add</span>
+            </button>
         </form>
         <button type="button" class="icon-btn" id="options" aria-label="Sort and display" aria-expanded="false" aria-controls="menu">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg>
@@ -56,7 +54,7 @@
     </div>
 </div>
 <main>
-    <div class="listhead">
+    <div class="listhead" hidden>
         <div class="segmented" id="filters" role="group" aria-label="Show">
             <span class="thumb" aria-hidden="true"></span>
             <button type="button" value="all">All</button>

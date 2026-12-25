@@ -80,7 +80,7 @@ test('order, filters and the line of numbers are right and remembered', async ({
 });
 
 test('each filter has its own empty sentence, and a new task is never added out of sight', async ({ page }) => {
-  await open(page, []);
+  await open(page, [task('Someday')]);
   for (const [name, sentence] of [['Today', 'Nothing due today.'], ['Late', 'Nothing is late.'], ['Done', 'Nothing done yet.']]) {
     await show(page, name);
     await expect(page.locator('#empty')).toHaveText(sentence);
@@ -240,8 +240,34 @@ test('the empty first screen offers one way to start', async ({ page }) => {
   await expect(page.locator('#empty h2')).toHaveText('No tasks yet');
   await page.getByRole('button', { name: 'Write your first task' }).click();
   await expect(page.getByLabel('Task', { exact: true })).toBeFocused();
+});
+
+test('no filter without tasks: it comes with the first and goes with the last, and focus stays sensible', async ({ page }) => {
+  await open(page, []);
+  const filter = page.locator('#filters');
+  const box = page.getByLabel('Task', { exact: true });
+  await expect(filter).toBeHidden();
+  await add(page, 'First');
+  await expect(filter).toBeVisible();
+  await expect(box).toBeFocused();
+  await expect.poll(async () => (await page.locator('#filters .thumb').boundingBox()).width).toBeGreaterThan(40);
   await show(page, 'Late');
-  await expect(page.locator('#empty button')).toBeHidden();
+  await show(page, 'All');
+  await page.getByRole('button', { name: 'Delete "First"' }).click();
+  await expect(filter).toBeHidden();
+  await expect(box).toBeFocused();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(filter).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete "First"' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+});
+
+test('a remembered filter cannot hide the first screen', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('filter', 'late'));
+  await open(page, []);
+  await expect(page.locator('#empty h2')).toHaveText('No tasks yet');
+  await expect(page.locator('#filters')).toBeHidden();
 });
 
 test('a list that is all done says so, above the done tasks', async ({ page }) => {
@@ -250,6 +276,9 @@ test('a list that is all done says so, above the done tasks', async ({ page }) =
   await page.getByRole('checkbox', { name: 'Mark "Only one" as done' }).check();
   await page.clock.runFor(500);
   await expect(page.locator('#empty h2')).toHaveText('All done');
+  // said once on screen; screen readers still hear the count
+  await expect(page.locator('#count')).toHaveText('Nothing to do');
+  expect((await page.locator('#count').boundingBox()).width).toBeLessThanOrEqual(1);
   await expect(page.locator('#done .task')).toHaveCount(1);
   await page.getByRole('button', { name: 'Add another task' }).click();
   await expect(page.getByLabel('Task', { exact: true })).toBeFocused();
@@ -294,7 +323,7 @@ test('focus stays in the Done list after a deletion there', async ({ page }) => 
 });
 
 test('Undo in a view that hides the task leaves the focus in the task field', async ({ page }) => {
-  await open(page, [task('Open one')]);
+  await open(page, [task('Open one'), task('Stays')]);
   await page.getByRole('button', { name: 'Delete "Open one"' }).click();
   await show(page, 'Done');
   await page.getByRole('button', { name: 'Undo' }).click();
