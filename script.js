@@ -147,7 +147,7 @@ for (const type of ['pointerleave', 'focusout']) toast.addEventListener(type, ()
 function remove(task, li, byKeyboard) {
   const index = tasks.indexOf(task);
   if (index < 0) return;
-  const at = [...li.parentElement.children].indexOf(li);
+  const list = li.parentElement, at = [...list.children].indexOf(li);
   tasks.splice(index, 1);
   deleted = { task, index };
   save();
@@ -156,8 +156,8 @@ function remove(task, li, byKeyboard) {
   toast.hidden = false;
   if (byKeyboard) undo.focus();
   else {
-    const rest = document.querySelectorAll('.list .delete');
-    rest[Math.min(at, rest.length - 1)]?.focus({ preventScroll: true });
+    const rest = list.querySelectorAll('.delete');
+    (rest[Math.min(at, rest.length - 1)] ?? textInput).focus({ preventScroll: true });
   }
   wait();
 }
@@ -170,7 +170,8 @@ undo.addEventListener('click', () => {
   save();
   toast.hidden = true;
   render();
-  (rows.get(task)?.querySelector('.delete') ?? textInput).focus();
+  const row = rows.get(task); // not on the page when the filter hides the task
+  (row?.isConnected ? row.querySelector('.delete') : textInput).focus();
 });
 
 form.addEventListener('submit', (event) => {
@@ -231,7 +232,8 @@ document.addEventListener('keydown', (event) => {
     openMenu(false);
     options.focus();
   } else if (!toast.hidden) {
-    document.activeElement.blur();
+    if (toast.contains(document.activeElement)) textInput.focus();
+    else if (document.activeElement === textInput) return; // Escape there must not throw Undo away
     toast.hidden = true;
     deleted = null;
   }

@@ -250,3 +250,29 @@ test('the selected thumb sits inside the filter track', async ({ page }) => {
   expect(thumb.y).toBeGreaterThanOrEqual(track.y);
   expect(thumb.y + thumb.height).toBeLessThanOrEqual(track.y + track.height);
 });
+
+test('Escape while typing keeps the text, the focus and Undo', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Delete "Call the bank"' }).click();
+  const box = page.getByLabel('Task', { exact: true });
+  await box.fill('Half a tho');
+  await page.keyboard.press('Escape');
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue('Half a tho');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(row(page, 'Call the bank')).toBeVisible();
+});
+
+test('focus stays in the Done list after a deletion there', async ({ page }) => {
+  await open(page, [task('Open one'), task('First done', '', 'low', true), task('Second done', '', 'low', true)]);
+  await page.getByRole('button', { name: 'Delete "First done"' }).click();
+  await expect(page.getByRole('button', { name: 'Delete "Second done"' })).toBeFocused();
+});
+
+test('Undo in a view that hides the task leaves the focus in the task field', async ({ page }) => {
+  await open(page, [task('Open one')]);
+  await page.getByRole('button', { name: 'Delete "Open one"' }).click();
+  await show(page, 'Done');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByLabel('Task', { exact: true })).toBeFocused();
+});
