@@ -1,16 +1,13 @@
-import { expectGlassContrast, withoutBackdropFilter } from '../checks.mjs';
+import { expectBlur, expectGlassContrast, expectScrollbars, withoutBackdropFilter } from '../checks.mjs';
 import { add, expect, open, test } from './fixtures.mjs';
 
 test.use({ bypassCSP: true }); // the measuring helpers add their own styles
 
 for (const colorScheme of ['light', 'dark']) {
-  test(`${colorScheme}: text keeps its contrast on the bars, menu and toast`, async ({ page, viewport }) => {
+  test(`${colorScheme}: text keeps its contrast on the bars, menu and toast`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await open(page, undefined, { clock: 'fixed' });
     await expectGlassContrast(page, 'header.topbar');
-    await expectGlassContrast(page, 'form.add');
-    // On wide screens the filter lies on the bar, so the pattern has to be behind both.
-    await expectGlassContrast(page, viewport.width < 700 ? '#filters' : '.top');
     await page.getByRole('button', { name: 'Delete "Call the bank"' }).focus();
     await page.keyboard.press('Enter');
     await expectGlassContrast(page, '.toast');
@@ -60,3 +57,25 @@ for (const [name, setup, isSolid] of [
     if (isSolid) expect(await solid(page)).toBe(true);
   });
 }
+
+for (const colorScheme of ['light', 'dark']) {
+  test(`${colorScheme}: the glass still blurs when the lens cannot draw`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await open(page, undefined, { clock: 'fixed' });
+    await expectBlur(page, 'header.topbar');
+    await page.getByRole('button', { name: 'Delete "Call the bank"' }).click();
+    await expectBlur(page, '.toast');
+    await page.getByRole('button', { name: 'Sort and display' }).click();
+    await expectBlur(page, '#menu');
+  });
+}
+
+test('no raw scrollbars', async ({ page }) => {
+  await open(page, undefined, { clock: 'fixed' });
+  for (const [width, height] of [[390, 844], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await expectScrollbars(page);
+  }
+  await page.getByRole('button', { name: 'Sort and display' }).click();
+  await expectScrollbars(page);
+});

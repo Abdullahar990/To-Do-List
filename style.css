@@ -2,35 +2,43 @@
 :root { --late: #a52714; --measure: min(680px, calc(100% - 20px)); }
 :root[data-theme="dark"] { --late: #ffa08f; }
 [hidden]:not(.menu, .toast) { display: none !important; }
-html { scroll-padding: calc(var(--top, 130px) + 16px) 0 calc(var(--add, 0px) + 90px); }
+html { scroll-padding: calc(var(--top, 130px) + 16px) 0 90px; }
 body { margin: 0; font-family: var(--font); line-height: 1.45; color: var(--ink); background: var(--bg); }
 h1, h2, p, ul { margin: 0; padding: 0; }
 input:not([type="checkbox"], [type="radio"]), select { min-height: 44px; min-width: 0; border: 0; border-radius: var(--pill); }
 
 .top { position: sticky; top: 0; z-index: 10; width: var(--measure); margin: 0 auto; padding-top: 10px; pointer-events: none; }
 .top > * { pointer-events: auto; }
-.topbar { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 18px; border-radius: var(--pill); }
-.brand { display: flex; flex: 1; align-items: center; gap: 10px; }
+/* One bar: name, task field and menu, with the date and priority under the field. */
+.topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px; border-radius: 30px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 0 10px; }
+#options { grid-area: 1 / 3; }
 h1 { font-size: 1.0625rem; white-space: nowrap; }
 /* .glass sets position: relative, so the class is doubled here. */
-.menu.glass { --glass-tint: color-mix(in srgb, var(--glass-solid) 98%, transparent); --glass-blur: 30px; position: absolute; z-index: 5; top: 72px; }
+.menu.glass { --glass-tint: color-mix(in srgb, var(--glass-solid) 98%, transparent); --glass-blur: 30px; position: absolute; z-index: 5; top: 68px; }
 .menu input[type="radio"] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 
-.add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 8px; border-radius: 30px; }
-.line { display: flex; gap: 8px; flex: 1 1 100%; }
+.add { display: contents; }
+.line { display: flex; gap: 8px; min-width: 0; }
+.line:not(.extras) { grid-area: 1 / 2; }
 .line input, .line select { flex: 1; padding-left: 16px; background-color: var(--glass-press); }
 .line input::placeholder { color: var(--ink); }
-.extras { flex-wrap: wrap; }
-.extras select { flex: 0 1 210px; font-size: .9375rem; }
+.extras { grid-area: 2 / 2; flex-wrap: wrap; }
+.extras select { flex: 1 1 130px; font-size: .9375rem; }
 .extras input { flex: 1 1 100%; }
 
 main { width: var(--measure); margin: 0 auto; padding-bottom: 24px; }
-.filters { display: flex; justify-content: center; margin-top: 12px; pointer-events: none; }
-.top .menu { z-index: 2; }
-.segmented { width: min(420px, 100%); pointer-events: auto; }
+/* The filter heads the list it filters. It is content, not glass. */
+.listhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 10px; }
+.listhead ~ .empty { margin-top: 0; }
+.segmented { position: relative; flex: 0 1 380px; background: var(--surface-2); }
 .segmented button { padding: 0 8px; }
-#count { min-height: 1.45em; margin: 20px 14px 8px; font-weight: 600; color: var(--ink-2); }
-.empty { padding: 40px 24px; text-align: center; border-radius: var(--r-card); background: var(--surface); }
+#count { margin-right: 14px; font-weight: 600; color: var(--ink-2); }
+.empty { margin-top: 12px; padding: 48px 24px; text-align: center; border-radius: var(--r-card); background: var(--surface); }
+.empty h2 { margin: 0 0 8px; font-size: 1.5rem; letter-spacing: -.015em; }
+.empty p { max-width: 24rem; margin: 0 auto; color: var(--ink-2); text-wrap: balance; }
+.empty .btn { margin-top: 20px; }
+.empty:not([hidden]) ~ #done-title { margin-top: 24px; }
 h2 { margin: 28px 14px 8px; font-size: 1rem; }
 .list { list-style: none; border-radius: var(--r-card); background: var(--surface); }
 .list:empty { display: none; }
@@ -48,6 +56,7 @@ h2 { margin: 28px 14px 8px; font-size: 1rem; }
 .text { cursor: text; }
 .text:disabled { cursor: default; color: var(--ink-2); text-decoration: line-through; }
 .edit { background: var(--surface-2); }
+.edit:focus-visible { outline-offset: -3px; }
 .task:not(:has(.edit)) .priority[data-level="low"] { display: none; }
 .meta { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 0 8px; font-size: .875rem; color: var(--ink-2); }
 .meta > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -64,32 +73,29 @@ h2 { margin: 28px 14px 8px; font-size: 1rem; }
 
 /* Not before script.js has drawn the first list, or it jumps down. theme.js sets data-theme, so without scripts it shows. */
 [data-theme]:not([data-ready]) footer { visibility: hidden; }
-footer { padding: 8px 16px 32px; text-align: center; font-size: .875rem; color: var(--ink-2); }
+footer { padding: 8px 16px 96px; text-align: center; font-size: .875rem; color: var(--ink-2); }
 .toast.glass { position: fixed; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 20px); padding: 6px 6px 6px 22px; }
 .toast[hidden] { visibility: hidden; }
 
-/* Phones: the add bar sits at the bottom, under the thumb. */
+/* Phones: two rows. The list icon stands for the name, so the field gets the width. */
 @media (max-width: 699px) {
-  .top { display: flex; flex-direction: column; }
-  .filters { order: 1; }
-  .add.glass { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; }
-  .extras select { flex: 1 1 130px; }
+  .brand { gap: 0; padding: 0 2px 0 8px; }
+  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .extras { grid-column: 1 / -1; }
+  .extras select { flex: 1 1 auto; padding-right: 34px; padding-left: 12px; }
   .btn-primary { padding: 0 14px; }
-  .btn-primary span { display: none; }
-  main { padding-bottom: 0; }
-  footer { padding-bottom: calc(var(--add, 140px) + 90px); }
-  .toast.glass { bottom: calc(var(--add, 140px) + 22px + env(safe-area-inset-bottom)); }
-}
-
-/* Wide screens: the filter lies on the top bar, without glass of its own. */
-@media (min-width: 700px) {
-  .filters { position: absolute; z-index: 1; top: 16px; left: 0; right: 0; margin: 0; }
-  .filters .segmented { position: relative; width: 340px; padding: 0; background: var(--glass-press); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none; }
-  .filters .segmented::before, .filters .segmented::after { content: none; }
-  .filters .segmented .thumb { top: 0; bottom: 0; }
+  .add .btn-primary span { display: none; }
+  .listhead { flex-direction: column; gap: 0; align-items: stretch; margin-top: 12px; }
+  .segmented { flex: none; width: 100%; }
+  #count { margin: 12px 14px 0; }
+  #count:empty { min-height: 0; margin: 0; }
 }
 
 /* Phones: the line under a task also uses the room below the delete button. */
 @media (max-width: 699px) {
   .meta { margin-right: -50px; padding-right: 0; column-gap: 8px; font-size: .8125rem; }
 }
+
+.btn { text-decoration: none; }
+/* Not found: the name is hidden on phones only in the bar. */
+main > .empty h1 { position: static; width: auto; height: auto; margin: 0 0 8px; clip-path: none; font-size: 1.5rem; }

@@ -220,21 +220,45 @@ test('a row names its priority only when it is medium or high, or while editing'
   await expect(page.locator('.task:has(.edit) .priority')).toBeVisible();
 });
 
-test('the filter lies on the top bar on wide screens, under it on phones, and the sort button comes next', async ({ page, viewport }) => {
+test('the filter heads the list, after the bar, at every width', async ({ page }) => {
   await open(page);
-  const onBar = async () => {
-    const [filter, bar] = await Promise.all(['#filters', 'header'].map((s) => page.locator(s).boundingBox()));
-    return filter.y >= bar.y && filter.y + filter.height <= bar.y + bar.height;
-  };
-  const wide = viewport.width >= 700;
-  expect(await onBar()).toBe(wide);
-  await page.getByRole('button', { name: 'Done' }).focus();
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [bar, filter, first] = await Promise.all(['header', '#filters', '#open'].map((s) => page.locator(s).boundingBox()));
+    expect(filter.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(first.y).toBeGreaterThanOrEqual(filter.y + filter.height);
+  }
+  await page.getByRole('button', { name: 'Sort and display' }).focus();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Sort and display' })).toBeFocused();
-  await page.setViewportSize({ width: wide ? 390 : 1440, height: 844 });
-  expect(await onBar()).toBe(!wide);
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toBeFocused();
   await show(page, 'Late');
   await expect(page.locator('.task')).toHaveCount(1);
+});
+
+test('the empty first screen offers one way to start', async ({ page }) => {
+  await open(page, []);
+  await expect(page.locator('#empty h2')).toHaveText('No tasks yet');
+  await page.getByRole('button', { name: 'Write your first task' }).click();
+  await expect(page.getByLabel('Task', { exact: true })).toBeFocused();
+  await show(page, 'Late');
+  await expect(page.locator('#empty button')).toBeHidden();
+});
+
+test('a list that is all done says so, above the done tasks', async ({ page }) => {
+  await open(page, [task('Only one')]);
+  await expect(page.locator('#empty')).toBeHidden();
+  await page.getByRole('checkbox', { name: 'Mark "Only one" as done' }).check();
+  await page.clock.runFor(500);
+  await expect(page.locator('#empty h2')).toHaveText('All done');
+  await expect(page.locator('#done .task')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Add another task' }).click();
+  await expect(page.getByLabel('Task', { exact: true })).toBeFocused();
+});
+
+test('an unknown address gets a page with a way back', async ({ page }) => {
+  const response = await page.request.get('/nothing-here');
+  expect(response.status()).toBe(404);
+  expect(await response.text()).toContain('href="/"');
 });
 
 test('on a 390 px phone the countdown and the priority share one line', async ({ page }) => {
