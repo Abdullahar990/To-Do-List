@@ -69,7 +69,7 @@ for (const [name, tasks] of [['an empty list', []], ['three tasks', SAMPLE.slice
     });
     await open(page, tasks);
     await expect(page.locator('footer')).toBeVisible();
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await page.waitForTimeout(300); // the page's own clock stands still in these tests
     expect(await page.evaluate(() => window.moved)).toBeLessThan(0.02);
   });
 }
