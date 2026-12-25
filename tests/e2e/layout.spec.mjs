@@ -65,6 +65,13 @@ test('one bar holds the name, the menu and adding, lines up with the list and le
   }
 });
 
+test('the bar keeps two rows on the smallest phone with a wide font', async ({ page }) => {
+  await open(page);
+  await page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; letter-spacing: -.02em !important; }' });
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect((await page.locator('header').boundingBox()).height).toBeLessThanOrEqual(120);
+});
+
 test('the ring around a task being edited stays off its due line', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Call the bank', exact: true }).click();

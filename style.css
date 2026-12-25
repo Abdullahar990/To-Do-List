@@ -90,6 +90,11 @@ footer { padding: 8px 16px 96px; text-align: center; font-size: .875rem; color: 
   #when { grid-area: 2 / 1 / auto / -1; }
 }
 
+/* The smallest phones: with a wide font the two choices would need a third row. */
+@media (max-width: 379px) {
+  .extras select { padding: 0 32px 0 12px; background-position: right 8px center; font-size: .875rem; }
+}
+
 /* Phones: two rows. The list icon stands for the name, so the field gets the width. */
 @media (max-width: 699px) {
   .brand { gap: 0; padding: 0 2px 0 8px; }
